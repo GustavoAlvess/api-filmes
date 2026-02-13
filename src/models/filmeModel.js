@@ -1,4 +1,5 @@
 import prisma from '../utils/prismaClient.js';
+export const movie = prisma.movie;
 
 export const create = async (data) => {
     return await prisma.movie.create({ data });
@@ -10,7 +11,7 @@ export const findAll = async (filters = {}) => {
 
 if (title) where.title = { contains: title, mode: 'insensitive' };
 if (description) where.description = { contains: description, mode: 'insensitive' };
-if (genre) where.genre = genre;
+if (genre) where.genre = { contains: genre, mode: 'insensitive' };
 
 if (maxDuration !== undefined) {
     where.duration = { lte: parseInt(maxDuration) };

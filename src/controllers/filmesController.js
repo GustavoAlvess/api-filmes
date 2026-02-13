@@ -32,11 +32,11 @@ export const create = async (req, res) => {
         if (duration <= 0 || duration > 300) return res.status(400).json({ error: 'A duração (duration) deve ser um número positivo, e menor que 300 minutos!' });
 
         const validGenres = ['Ação', 'Comédia', 'Drama', 'Terror', 'Suspense', 'Animação', 'Ficção Científica', 'Romance'];
-        if (!genre || !validGenres.includes(genre)) return res.status(400).json({ error: 'O gênero (genre) é obrigatório e deve estar entre esses gêneros:\n' + validGenres.join(', ') });
-        
+        if (!genre || !validGenres.includes(genre)) return res.status(400).json({ error: 'O gênero (genre) é obrigatório e deve estar entre esses gêneros:' + validGenres.join(', ') });
+
         if (rating < 0 || rating > 10) return res.status(400).json({ error: ' A nota (rating) deve estar entre 0 e 10' });
 
-        const existingMovie = await model.findUnique({ where: { title } });
+        const existingMovie = await model.movie.findUnique({ where: { title } });
         if (existingMovie) return res.status(400).json({ error: ' O título (title) já existe. Escolha outro título!' });
 
         // Validação da Regra 10 (Sua mensagem personalizada)
@@ -44,14 +44,13 @@ export const create = async (req, res) => {
             return res.status(400).json({ error: ' Todo filme deve ser registrado como disponível, filmes que não estão disponíveis não podem ser registrados!' });
         }
 
-        // --- AQUI ESTAVA O ERRO ---
-        // É necessário envolver os campos na propriedade 'data'
-        const movie = await model.create({
+
+        const movie = await model.movie.create({
             data: {
                 title,
                 description,
                 duration: parseInt(duration),
-                genre,
+                genre: genre,
                 rating: parseFloat(rating),
             }
         });
@@ -89,25 +88,31 @@ export const getById = async (req, res) => {
 export const update = async (req, res) => {
     try {
         const { id } = req.params;
+        const { title, description, duration, genre, rating, available } = req.body; // Extrair do body
 
         if (!req.body || Object.keys(req.body).length === 0) {
-            return res.status(400).json({
-                error: 'Corpo da requisição vazio. Envie os dados do exemplo!',
-            });
+            return res.status(400).json({ error: 'Corpo da requisição vazio.' });
         }
 
         if (isNaN(id)) return res.status(400).json({ error: 'ID inválido.' });
 
-        const exists = await model.findById(id);
+        const exists = await model.movie.findUnique({ where: { id: parseInt(id) } });
         if (!exists) {
             return res.status(404).json({ error: 'Registro não encontrado para atualizar.' });
         }
-         if (available == false) return res.status(400).json({ error: ' Filmes que não estão disponíveis não podem ser atualizadso'});
 
+        // Correção da lógica de disponibilidade
+        if (available === false || available === 'false') {
+            return res
+                .status(400)
+                .json({ error: 'Filmes que não estão disponíveis não podem ser atualizados' });
+        }
 
+        // Usar a função que você definiu no seu model file
         const data = await model.update(id, req.body);
+
         res.json({
-            message: `O registro "${data.nome}" foi atualizado com sucesso!`,
+            message: `O registro "${data.title}" foi atualizado com sucesso!`,
             data,
         });
     } catch (error) {
@@ -122,17 +127,22 @@ export const remove = async (req, res) => {
 
         if (isNaN(id)) return res.status(400).json({ error: 'ID inválido.' });
 
-        const exists = await model.findById(id);
+        const exists = await model.movie.findUnique({ where: { id: parseInt(id) } });
+
         if (!exists) {
             return res.status(404).json({ error: 'Registro não encontrado para deletar.' });
         }
-        if (rating >= 9) {
-            return res.status(404).json({ error: 'Filmes com nota (rating) maior ou igual a 9 não podem ser deletados' });
+
+        // Correção: usar exists.rating para validar a nota do filme encontrado
+        if (exists.rating >= 9) {
+            return res
+                .status(400)
+                .json({ error: 'Filmes com nota maior ou igual a 9 não podem ser deletados' });
         }
 
         await model.remove(id);
         res.json({
-            message: `O registro "${exists.nome}" foi deletado com sucesso!`,
+            message: `O registro "${exists.title}" foi deletado com sucesso!`,
             deletado: exists,
         });
     } catch (error) {
